@@ -614,6 +614,8 @@ main {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
   margin-bottom: 22px;
 }
 .section-heading h2 {
@@ -635,9 +637,31 @@ main {
   border-radius: 5px;
   font-weight: 500;
 }
-.shelf-sort {
-  font-size: 11px;
-  color: #94a08b;
+.shared-library .brand {
+  padding: 0;
+}
+.shared-library .book-card:hover {
+  transform: none;
+  box-shadow: none;
+}
+.shared-library .book-info h3,
+.shared-library .book-info > p {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.share-settings .message {
+  margin-bottom: 14px;
+}
+.share-settings label {
+  display: block;
+  margin-bottom: 6px;
+}
+.share-settings [role="status"] {
+  margin-top: 10px;
+}
+.share-settings .share-stop {
+  margin-top: 12px;
+  padding-inline: 0;
 }
 .shelf-toolbar {
   display: flex;
@@ -1988,9 +2012,6 @@ input::placeholder {
   .section-heading h2 {
     font-size: 16px;
   }
-  .shelf-sort {
-    font-size: 10px;
-  }
   .shelf-toolbar {
     flex-wrap: wrap;
     gap: 10px;
@@ -2348,7 +2369,6 @@ input::placeholder {
 .private-label div > span,
 .sidebar-note > span,
 .stat div > span,
-.shelf-sort,
 .field-hint,
 .shelf-footer,
 .scan-tip,
@@ -2369,7 +2389,6 @@ input::placeholder {
 .field-hint,
 .shelf-footer,
 .book-info > p,
-.shelf-sort,
 .connection,
 .stat div > span,
 .ownership-tabs button,

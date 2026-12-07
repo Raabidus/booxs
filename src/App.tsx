@@ -22,12 +22,11 @@ import {
   Download,
   Pencil,
   Trash2,
-  SlidersHorizontal,
   ShoppingBag,
   Bookmark,
   CircleHelp,
   LoaderCircle,
-  Minus,
+  Share2,
 } from "lucide-react";
 import {
   bookInputSchema,
@@ -55,12 +54,15 @@ import {
 import Scanner from "./Scanner";
 import Login from "./Login";
 import Cover from "./Cover";
+import { Badges, ShelfFilters } from "./ShelfControls";
+import ShareSettings from "./ShareSettings";
 
 type View = "library" | "scan";
 type Modal =
   | { type: "form"; book?: Book; initial?: Partial<BookInput> }
   | { type: "detail"; book: Book }
   | { type: "help" }
+  | { type: "share" }
   | null;
 const empty: BookInput = {
   title: "",
@@ -82,26 +84,6 @@ function timeLabel(value: string | null) {
         minute: "2-digit",
       }).format(new Date(value))
     : "Not downloaded yet";
-}
-
-function Badges({ book }: { book: Pick<Book, "ownership" | "reading"> }) {
-  return (
-    <div className="badges">
-      <span className={"badge ownership-" + book.ownership}>
-        {book.ownership === "owned" ? (
-          <Check size={12} />
-        ) : book.ownership === "want_to_buy" ? (
-          <ShoppingBag size={12} />
-        ) : (
-          <Minus size={12} />
-        )}
-        {ownershipLabels[book.ownership]}
-      </span>
-      <span className={"badge reading-" + book.reading}>
-        {readingLabels[book.reading]}
-      </span>
-    </div>
-  );
 }
 
 function BookFacts({ book }: { book: Partial<Metadata> | null }) {
@@ -583,7 +565,7 @@ export default function App() {
             <span className="avatar">M</span>
             <div>
               <strong>Your private library</strong>
-              <span>Just for you</span>
+              <span>Owner access</span>
             </div>
             <BookMarked size={17} />
           </div>
@@ -803,69 +785,24 @@ export default function App() {
                   <h2>
                     All your books <span>{books.length}</span>
                   </h2>
-                  <span className="shelf-sort">Recently updated</span>
+                  <button
+                    className="button secondary"
+                    onClick={() => setModal({ type: "share" })}
+                    disabled={!canWrite}
+                  >
+                    <Share2 size={16} />
+                    Share bookshelf
+                  </button>
                 </div>
-                <div className="shelf-toolbar">
-                  <label className="search-field">
-                    <Search size={18} />
-                    <input
-                      aria-label="Search your library"
-                      placeholder="Search by title, author, or ISBN…"
-                      value={query}
-                      onChange={(event) => setQuery(event.target.value)}
-                    />
-                    {query && (
-                      <button
-                        className="icon-button small"
-                        aria-label="Clear search"
-                        onClick={() => setQuery("")}
-                      >
-                        <X size={16} />
-                      </button>
-                    )}
-                  </label>
-                  <label className="reading-filter">
-                    <SlidersHorizontal size={16} />
-                    <span className="sr-only">Reading state</span>
-                    <select
-                      aria-label="Filter by reading state"
-                      value={reading}
-                      onChange={(event) =>
-                        setReading(event.target.value as Reading | "all")
-                      }
-                    >
-                      <option value="all">All reading states</option>
-                      {Object.entries(readingLabels).map(([key, label]) => (
-                        <option key={key} value={key}>
-                          {label}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                </div>
-                <div
-                  className="ownership-tabs"
-                  role="group"
-                  aria-label="Filter by ownership"
-                >
-                  {(["all", "owned", "want_to_buy", "neither"] as const).map(
-                    (value) => (
-                      <button
-                        key={value}
-                        className={ownership === value ? "selected" : ""}
-                        onClick={() => setOwnership(value)}
-                      >
-                        {value === "all" ? "All books" : ownershipLabels[value]}
-                        <span>
-                          {value === "all"
-                            ? books.length
-                            : books.filter((book) => book.ownership === value)
-                                .length}
-                        </span>
-                      </button>
-                    ),
-                  )}
-                </div>
+                <ShelfFilters
+                  books={books}
+                  query={query}
+                  setQuery={setQuery}
+                  ownership={ownership}
+                  setOwnership={setOwnership}
+                  reading={reading}
+                  setReading={setReading}
+                />
                 {!ready || (syncing && !snapshot) ? (
                   <div className="empty-state">
                     <LoaderCircle className="spin" size={28} />
@@ -1181,6 +1118,11 @@ export default function App() {
           onEdit={() => setModal({ type: "form", book: currentBook })}
           onDeleted={deleted}
         />
+      )}
+      {modal?.type === "share" && (
+        <Dialog title="Share bookshelf" onClose={() => setModal(null)}>
+          <ShareSettings />
+        </Dialog>
       )}
       {modal?.type === "help" && (
         <Dialog title="Make yourself at home" onClose={() => setModal(null)}>

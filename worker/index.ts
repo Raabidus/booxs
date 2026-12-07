@@ -1,4 +1,9 @@
-import { bookInputSchema, normalizeIsbn, type Book } from "../shared/books";
+import {
+  bookInputSchema,
+  normalizeIsbn,
+  type Book,
+  type SharedBook,
+} from "../shared/books";
 import { authenticate, authRoute, sameOrigin, type AuthEnv } from "./auth";
 import { lookupMetadata, ProviderError, searchMetadata } from "./metadata";
 
@@ -39,12 +44,29 @@ async function readInput(request: Request) {
 }
 
 async function api(request: Request, env: Env): Promise<Response> {
-  if (new URL(request.url).pathname.startsWith("/api/auth/"))
-    return authRoute(request, env);
-  const authError = await authenticate(request, env);
-  if (authError) return authError;
   const url = new URL(request.url);
   const path = url.pathname.replace(/\/$/, "");
+  if (url.pathname.startsWith("/api/auth/")) return authRoute(request, env);
+  const shared = path.match(/^\/api\/shared\/([a-f0-9]{32})$/);
+  if (shared && request.method === "GET") {
+    const { results } = await env.DB.prepare(
+      `SELECT b.id, b.title, b.author, b.isbn, b.language, b.publisher,
+              b.published_year, b.ownership, b.reading
+       FROM library_share s LEFT JOIN books b ON 1 = 1
+       WHERE s.id = 1 AND s.token = ?
+       ORDER BY b.title COLLATE NOCASE, b.author COLLATE NOCASE, b.id`,
+    )
+      .bind(shared[1])
+      .all<SharedBook | { id: null }>();
+    if (!results.length)
+      return json(
+        { error: "This bookshelf link is no longer available." },
+        404,
+      );
+    return json({ books: results.filter((book) => book.id !== null) });
+  }
+  const authError = await authenticate(request, env);
+  if (authError) return authError;
   if (!["GET", "POST", "PATCH", "DELETE"].includes(request.method))
     return json({ error: "Method not allowed." }, 405);
   if (request.method !== "GET") {
@@ -54,6 +76,29 @@ async function api(request: Request, env: Env): Promise<Response> {
   }
   if (path === "/api/health" && request.method === "GET")
     return json({ status: "ok" });
+  if (path === "/api/share") {
+    if (request.method === "GET") {
+      const share = await env.DB.prepare(
+        "SELECT token FROM library_share WHERE id = 1",
+      ).first<{ token: string }>();
+      return json(share ?? { token: null });
+    }
+    if (request.method === "POST") {
+      const share = await env.DB.prepare(
+        `INSERT INTO library_share (id, token) VALUES (1, ?)
+         ON CONFLICT(id) DO UPDATE SET token = library_share.token
+         RETURNING token`,
+      )
+        .bind(crypto.randomUUID().replaceAll("-", ""))
+        .first<{ token: string }>();
+      return json(share);
+    }
+    if (request.method === "DELETE") {
+      await env.DB.prepare("DELETE FROM library_share WHERE id = 1").run();
+      return json({ token: null });
+    }
+    return json({ error: "Method not allowed." }, 405);
+  }
   if (path === "/api/books" && request.method === "GET") {
     const result = await env.DB.prepare(
       "SELECT * FROM books ORDER BY updated_at DESC, id",

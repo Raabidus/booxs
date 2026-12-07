@@ -37,9 +37,10 @@ const request = (
   body?: unknown,
   cookie?: string,
   headers: Record<string, string> = {},
+  method = body === undefined ? "GET" : "POST",
 ) =>
   mf.dispatchFetch(origin + "/api" + path, {
-    method: body === undefined ? "GET" : "POST",
+    method,
     headers: {
       Origin: origin,
       "Content-Type": "application/json",
@@ -94,7 +95,9 @@ beforeAll(async () => {
     (await readFile("migrations/0001_books.sql", "utf8")) +
     (await readFile("migrations/0002_auth.sql", "utf8")) +
     "\n" +
-    (await readFile("migrations/0003_book_details.sql", "utf8"));
+    (await readFile("migrations/0003_book_details.sql", "utf8")) +
+    "\n" +
+    (await readFile("migrations/0004_library_share.sql", "utf8"));
   await db.batch(
     sql
       .split(";")
@@ -114,6 +117,71 @@ afterAll(async () => {
 });
 
 describe("private password sessions", () => {
+  it("only lets the owner publish or revoke a live, read-only bookshelf", async () => {
+    expect((await request("/share")).status).toBe(401);
+    expect((await request("/share", {})).status).toBe(401);
+    const cookie = await login();
+    expect(await (await request("/share", undefined, cookie)).json()).toEqual({
+      token: null,
+    });
+    const created = await request("/share", {}, cookie);
+    expect(created.status).toBe(200);
+    const { token } = (await created.json()) as { token: string };
+    const shared = "/shared/" + token;
+    expect(await (await request("/share", {}, cookie)).json()).toEqual({
+      token,
+    });
+    expect(await (await request(shared)).json()).toEqual({ books: [] });
+    const novel = await request(
+      "/books",
+      { title: "Matilda", ownership: "want_to_buy", reading: "finished" },
+      cookie,
+    );
+    const { id } = (await novel.json()) as { id: string };
+    const response = await request(shared);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    const { books } = (await response.json()) as { books: unknown[] };
+    expect(books).toEqual([
+      {
+        id,
+        title: "Matilda",
+        ownership: "want_to_buy",
+        reading: "finished",
+        author: null,
+        isbn: null,
+        language: null,
+        publisher: null,
+        published_year: null,
+      },
+    ]);
+    expect((await request("/books")).status).toBe(401);
+    expect((await request(shared, {})).status).toBe(401);
+    expect(
+      (await request("/share", undefined, undefined, {}, "DELETE")).status,
+    ).toBe(401);
+    expect(
+      (
+        await request(
+          "/share",
+          undefined,
+          cookie,
+          { Origin: "https://other.example" },
+          "DELETE",
+        )
+      ).status,
+    ).toBe(403);
+    expect(
+      (await request("/share", undefined, cookie, {}, "DELETE")).status,
+    ).toBe(200);
+    expect((await request(shared)).status).toBe(404);
+    expect(await (await request("/share", {}, cookie)).json()).not.toEqual({
+      token,
+    });
+    expect((await request(shared)).status).toBe(404);
+    await request("/share", undefined, cookie, {}, "DELETE");
+    await request("/books/" + id, undefined, cookie, {}, "DELETE");
+  });
+
   it("publishes only the salt and work factor without disclosing the verifier or owner", async () => {
     const response = await request("/auth/parameters");
     expect(response.status).toBe(200);

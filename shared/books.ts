@@ -93,6 +93,7 @@ export interface Book extends BookInput {
   created_at: string;
   updated_at: string;
 }
+export type SharedBook = BookInput & Pick<Book, "id">;
 export interface Metadata {
   title: string;
   author: string | null;

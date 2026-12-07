@@ -3,6 +3,7 @@ import {
   type Book,
   type BookInput,
   type Metadata,
+  type SharedBook,
   type Snapshot,
 } from "../shared/books";
 import { knihovnyLookupUrl, parseKnihovnyMetadata } from "../shared/knihovny";
@@ -132,6 +133,13 @@ export const api = {
       body: "{}",
     }),
   list: () => request<Snapshot>("/books"),
+  shareSettings: () => request<{ token: string | null }>("/share"),
+  enableShare: () =>
+    request<{ token: string }>("/share", { method: "POST" }),
+  disableShare: () =>
+    request<{ token: null }>("/share", { method: "DELETE" }),
+  sharedBooks: (token: string) =>
+    request<{ books: SharedBook[] }>("/shared/" + encodeURIComponent(token)),
   isbn: (isbn: string) =>
     request<{ book: Book | null }>(
       "/books/isbn?isbn=" + encodeURIComponent(isbn),

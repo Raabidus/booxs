@@ -4,6 +4,7 @@ Your private bookshelf: an iPhone-friendly PWA that scans ISBN barcodes, checks 
 
 - **Ownership:** Neither / Want to buy / Owned.
 - **Reading:** Unread / Reading / Finished.
+- Optional read-only bookshelf link with all books and both states. Open **Share bookshelf** to create, copy, or revoke it.
 - Manual entry, Open Library search and ISBN lookup, editing, and confirmed deletion.
 - Exact ISBN matching with ISBN-10 → ISBN-13 normalization and duplicate prevention. Editions stay separate.
 - Offline scanning and search against the last downloaded library. Writes require internet.
@@ -90,7 +91,9 @@ The correct proof is accepted only for `OWNER_EMAIL`. Five sign-in attempts per 
 
 Sessions use random 256-bit tokens in a `Secure`, `HttpOnly`, `SameSite=Strict`, `__Host-` cookie. Only token hashes are stored in D1. Sessions expire after 30 days. Signing out revokes the current session server-side; changing the owner email or password hash invalidates all previous sessions. To reset the password, generate a new hash, update the build secret, and redeploy. Book data remains intact.
 
-The static app shell and login page are public and contain no personal data. All book/metadata APIs require a valid session; the salt/work-factor GET and same-origin sign-in/logout POST endpoints are unauthenticated. No signup is exposed. Passwords, proofs, and session tokens are never written to IndexedDB/localStorage or application logs. API responses use `Cache-Control: no-store`.
+The static app shell and login page are public and contain no personal data. Managing books, looking up metadata, and managing sharing require a valid session. The salt/work-factor GET and same-origin sign-in/logout POST endpoints are unauthenticated. No signup is exposed. Passwords, proofs, and session tokens are never written to IndexedDB/localStorage or application logs. API responses use `Cache-Control: no-store`.
+
+Sharing is off until the owner creates a link. Anyone who has the link can see the current bookshelf without signing in. **Stop sharing** revokes the link. Creating a link again generates a new URL.
 
 ## iPhone and offline use
 
@@ -130,6 +133,10 @@ Book endpoints require authentication. `PATCH` accepts the full editable book pa
 | GET    | `/api/books/isbn?isbn=…`    | `{ book }`, null when absent                                           |
 | GET    | `/api/metadata/isbn?isbn=…` | `{ book }` with optional Open Library / Knihovny.cz details            |
 | GET    | `/api/metadata/search?q=…`  | `{ items }`, up to eight title/author results                          |
+| GET    | `/api/share`                | Owner's current share token or `null`                                  |
+| POST   | `/api/share`                | Enables sharing and returns the token                                  |
+| DELETE | `/api/share`                | Stops sharing                                                          |
+| GET    | `/api/shared/:token`        | Read-only books for an active share token, or 404                       |
 
 ```json
 {
